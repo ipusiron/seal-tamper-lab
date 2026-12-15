@@ -7,6 +7,35 @@ const messages = require("../seal-messages.js").ja;
 const db = require("../data/db.json");
 const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
+test("switching languages preserves the result and current status", () => {
+  const vm = require("node:vm");
+  let translate;
+  const ctx = vm.createContext({
+    I18N: { lang: "ja", onChange(fn) { translate = fn; } },
+    document: { readyState: "loading", addEventListener() {} },
+  });
+  vm.runInContext(read("script.js").replace(/^boot\(\);/m, ""), ctx);
+  vm.runInContext(`
+    state.rawDb = {};
+    populateSelects = syncChoices = renderAttackChips = renderInspectionChips = renderSealExtras = () => {};
+    const status = { dataset: {}, textContent: "reset" };
+    document.getElementById = () => status;
+    const summary = { classList: { toggle() {}, add() {}, remove() {} } };
+    for (const key of Object.keys(els)) els[key] = () => summary;
+    updateNavButtons = () => {};
+    invalidateResult = () => { resultGenerated = false; };
+    renderResult = () => { globalThis.renders++; };
+    globalThis.renders = 0;
+    resultGenerated = true;
+  `, ctx);
+  translate();
+  assert.equal(ctx.renders, 1);
+  vm.runInContext("resultGenerated = false;", ctx);
+  translate();
+  assert.equal(ctx.renders, 1);
+  assert.equal(vm.runInContext("status.textContent", ctx), "reset");
+});
+
 test("serial assumption is a boolean, not a truthy string", () => {
   const copy = structuredClone(db);
   copy.seals[0].meta.hasSerial = "false";
