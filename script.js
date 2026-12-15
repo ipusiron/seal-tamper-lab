@@ -16,6 +16,12 @@ const t = key => {
 };
 let resultGenerated = false;
 
+function showStatus(key) {
+  const status = document.getElementById("app-status");
+  status.dataset.i18n = key;
+  status.textContent = t(key);
+}
+
 // 教材データの文言を現在の言語にする。英語のときは *_en を基底キーへ写した複製を返す。
 function localizeDb(db) {
   const lang = (globalThis.I18N && globalThis.I18N.lang) || "ja";
@@ -72,7 +78,7 @@ async function boot(){
     renderSealExtras();
     updateSummaries();
     setAccordion(document.getElementById("step-1"), true);
-    document.getElementById("app-status").textContent = t("reset");
+    showStatus("reset");
     document.querySelector(".scene-card")?.focus();
   });
   
@@ -82,14 +88,13 @@ async function boot(){
 }
 
 async function loadDatabase() {
-  const status = document.getElementById("app-status");
   const retry = document.getElementById("retry-load");
   retry.hidden = true;
   if (location.protocol === "file:") {
-    status.textContent = t("fileUnsupported");
+    showStatus("fileUnsupported");
     return;
   }
-  status.textContent = t("loading");
+  showStatus("loading");
 
   // DB 読み込み
   try {
@@ -122,11 +127,11 @@ async function loadDatabase() {
     // DBが読めたらガイドを薄く
     els.guide().hidden = true;
     document.getElementById("reset-all").disabled = false;
-    status.textContent = t("ready");
+    showStatus("ready");
     updateSummaries();
   } catch (e) {
     state.db = null;
-    status.textContent = t("loadError");
+    showStatus("loadError");
     retry.hidden = false;
   }
 }
@@ -178,7 +183,7 @@ function invalidateResult() {
   els.resultActions().replaceChildren();
   els.inlineRefs().replaceChildren();
   els.inlineImages().replaceChildren();
-  if (resultGenerated) document.getElementById("app-status").textContent = t("invalidated");
+  if (resultGenerated) showStatus("invalidated");
   resultGenerated = false;
 }
 
@@ -464,7 +469,7 @@ function attachAccordion(){
 function setAccordion(section, open){
   const step = Number(section.dataset.step);
   if (open && !SealCore.canEnter(state, step)) {
-    document.getElementById("app-status").textContent = t("incomplete");
+    showStatus("incomplete");
     return;
   }
   if (open && step === 5) renderResult();
@@ -531,9 +536,13 @@ function attachNav(){
 
 /* ===== サマリー更新 ===== */
 function updateSummaries(){
-  syncChoices();
-  document.getElementById("app-status").textContent = t(state.sceneId || state.sealId || state.attacks.length || state.inspections.length ? "selectionUpdated" : "ready");
+  showStatus(state.sceneId || state.sealId || state.attacks.length || state.inspections.length ? "selectionUpdated" : "ready");
   invalidateResult();
+  renderSummaries();
+}
+
+function renderSummaries(){
+  syncChoices();
   // シーン
   const scene = findById(state.db?.scenes, state.sceneId);
   const sceneEl = els.sumScene();
@@ -698,11 +707,11 @@ function renderResult(){
   const guide = SealCore.buildGuide(state.db, state);
   if (!guide.complete) {
     invalidateResult();
-    document.getElementById("app-status").textContent = t("incomplete");
+    showStatus("incomplete");
     return;
   }
   resultGenerated = true;
-  document.getElementById("app-status").textContent = t("resultReady");
+  showStatus("resultReady");
   const root = els.resultBody();
   root.replaceChildren();
   els.resultActions().replaceChildren();
@@ -805,13 +814,12 @@ if (globalThis.I18N && typeof globalThis.I18N.onChange === "function") {
     if (!state.rawDb) return;
     state.db = localizeDb(state.rawDb);
     populateSelects();
-    syncChoices();
     renderAttackChips();
     renderInspectionChips();
     renderSealExtras();
-    updateSummaries();
+    renderSummaries();
     if (resultGenerated) renderResult();
-    document.getElementById("app-status").textContent = resultGenerated ? t("resultReady") : t("ready");
+    else invalidateResult();
   });
 }
 
